@@ -26,14 +26,14 @@ const positions = candidates
     .map(c => ({ c, decision: review.positions[c.key] ?? {} }))
     .map(({ c, decision }) => ({ c, decision, theme: decision.theme ?? c.theme }))
     .filter(({ decision, theme }) => decision.keep === true || (decision.keep === undefined && checked.has(theme)))
-    .map(({ c, theme }) => ({
+    .map(({ c, decision, theme }) => ({
         // Stable id from the position itself, so ratings and reviews survive rebuilds.
         id: `lib-${createHash('sha1').update(c.key).digest('hex').slice(0, 10)}`,
         theme,
         fen: c.fen,
         target: c.target,
-        // The position's own difficulty offset, on top of its (possibly edited, possibly new) theme's rating.
-        rating: themeRating(theme) + (c.rating - c.base)
+        // A rating set on the review page, or the position's own difficulty offset on top of its theme's rating.
+        rating: decision.rating ?? themeRating(theme) + (c.rating - c.base)
     }))
     .sort((a, b) => a.theme.localeCompare(b.theme) || a.rating - b.rating);
 

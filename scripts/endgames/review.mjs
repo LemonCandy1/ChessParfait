@@ -1,5 +1,5 @@
 // Local review page for the endgame library: every candidate position as a diagram, grouped by theme, with
-// keep/reject, theme changes and editable theme explanations and ratings. Decisions save to
+// keep/reject (or accept all of a theme), theme changes, position ratings and editable theme explanations and ratings. Decisions save to
 // resources/endgames/out/review.json as you click.
 // Usage: node scripts/endgames/review.mjs, then open http://localhost:5180
 import { createServer } from 'node:http';
@@ -42,7 +42,9 @@ const page = String.raw`<!doctype html>
   .btn { font: inherit; padding: 6px 12px; border-radius: 8px; border: 1px solid rgba(59,31,58,.3); background: #fff; cursor: pointer; }
   .btn.primary { background: var(--berry); color: #fff; border-color: var(--berry); }
   .saved { color: var(--ok); font-size: 13px; }
-  .filters { margin: 0 0 14px; display: flex; gap: 14px; align-items: center; font-size: 14px; }
+  .filters { margin: 0 0 14px; display: flex; gap: 14px; align-items: center; font-size: 14px; flex-wrap: wrap; }
+  .prating { display: flex; align-items: center; gap: 6px; font-size: 12.5px; margin-top: 4px; }
+  .prating input { width: 80px; padding: 2px 6px; font: inherit; }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
   .card { background: #fff; border-radius: 10px; padding: 10px; border: 2px solid transparent; }
   .card.kept { border-color: var(--ok); }
@@ -144,14 +146,16 @@ function render() {
     '<button class="btn" id="tsave">Save explanation and rating</button><span id="tmsg" class="saved"></span>' +
     '<button class="btn primary" id="tdone" style="margin-left:auto">' + (review.checkedThemes.includes(theme.id) ? 'Checked ✓ (undo)' : 'Mark theme as checked') + '</button></div></section>' +
     '<div class="filters"><span>' + list.filter(c => stateOf(c) === 'kept').length + ' kept, ' + list.filter(c => stateOf(c) === 'rejected').length + ' rejected, ' + list.filter(c => stateOf(c) === 'unreviewed').length + ' not reviewed · easiest first</span>' +
-    '<label><input type="checkbox" id="showrej" ' + (showRejected ? 'checked' : '') + '> Show rejected</label></div>' +
+    '<label><input type="checkbox" id="showrej" ' + (showRejected ? 'checked' : '') + '> Show rejected</label>' +
+    '<button class="btn" id="acceptall" style="margin-left:auto"' + (list.some(c => stateOf(c) === 'unreviewed') ? '' : ' disabled') + '>Accept all not reviewed (' + list.filter(c => stateOf(c) === 'unreviewed').length + ')</button></div>' +
     '<div class="grid">' + list.slice(0, limit).map(c => {
       const side = c.fen.split(' ')[1] === 'w' ? 'White' : 'Black';
       const check = c.checkedBy === 'tablebase' ? 'Endgame database' + (c.mateIn ? ', mate in ' + c.mateIn : '') : 'Stockfish ' + (c.cp >= 0 ? '+' : '') + (c.cp / 100).toFixed(1);
       const refs = c.refs.map(r => esc(r.source.replace(/^.*\//, '')) + (r.chapter ? ': ' + esc(r.chapter) : '') + (r.title ? ' · ' + esc(r.title) : '')).join('<br>');
       return '<div class="card ' + stateOf(c) + '" data-key="' + esc(c.key) + '">' + boardHtml(c.fen) +
         '<div class="goal">' + side + ' to play and ' + c.target + '</div>' +
-        '<div class="meta">' + c.material + ' · ' + check + ' · rating ' + c.rating + '</div>' +
+        '<div class="meta">' + c.material + ' · ' + check + '</div>' +
+        '<label class="prating">Starting rating <input type="number" step="50" min="100" max="3000" value="' + (decision(c).rating ?? c.rating) + '"></label>' +
         '<div class="refs">' + refs + '</div>' +
         '<select aria-label="Theme">' + options + '</select>' +
         '<div class="actions"><button class="btn keep ' + (stateOf(c) === 'kept' ? 'on' : '') + '">Keep</button><button class="btn reject ' + (stateOf(c) === 'rejected' ? 'on' : '') + '">Reject</button>' +
@@ -183,10 +187,23 @@ function render() {
       card.querySelector('.status').textContent = STATUS[state];
       renderNav();
     };
+    const ratingInput = card.querySelector('.prating input');
+    ratingInput.onchange = async () => {
+      const rating = Math.round(Number(ratingInput.value));
+      if (!(rating >= 100 && rating <= 3000)) { toast('Ratings go from 100 to 3000', true); ratingInput.value = decision(c).rating ?? c.rating; return; }
+      if (!await set({ rating })) ratingInput.value = decision(c).rating ?? c.rating;
+    };
     card.querySelector('.keep').onclick = () => mark(true);
     card.querySelector('.reject').onclick = () => mark(false);
   });
   document.getElementById('showrej').onchange = e => { showRejected = e.target.checked; render(); };
+  // Keeps every position in this theme you haven't reviewed; rejected ones stay rejected.
+  document.getElementById('acceptall').onclick = async () => {
+    const changes = Object.fromEntries(list.filter(c => stateOf(c) === 'unreviewed').map(c => [c.key, { ...decision(c), keep: true }]));
+    if (!await save({ positions: changes })) return;
+    Object.assign(review.positions, changes);
+    render();
+  };
   document.getElementById('more')?.addEventListener('click', () => { limit += 60; render(); });
   document.getElementById('tsave').onclick = async () => {
     const edits = { explanation: document.getElementById('expl').value.trim(), rating: Number(document.getElementById('trating').value) };
@@ -223,6 +240,7 @@ createServer((req, res) => {
             const change = JSON.parse(body);
             const review = loadReview();
             if (change.position) review.positions[change.position] = change.decision;
+            if (change.positions) Object.assign(review.positions, change.positions);
             if (change.theme) review.themes[change.theme] = change.edits;
             if (change.checked) review.checkedThemes = change.on ? [...new Set([...review.checkedThemes, change.checked])] : review.checkedThemes.filter(id => id !== change.checked);
             writeFileSync(REVIEW, JSON.stringify(review, null, 1));

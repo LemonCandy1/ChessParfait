@@ -501,7 +501,7 @@ export default function EndgameTrainer() {
             const tb = await queryTablebase(g.fen());
             if (!tb) return true;
             const outcome = g.turn() === playerColor ? outcomeOf(tb.category) : flipOutcome(outcomeOf(tb.category));
-            return endgame.target === 'win' ? outcome === 'win' : outcome !== 'win' && outcome !== 'loss';
+            return endgame.target === 'win' ? outcome === 'win' : outcome !== 'loss';
         };
 
         if (await checkSolved(after)) return finish(true, null, wasRated, position);

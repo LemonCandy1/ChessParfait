@@ -27,7 +27,9 @@ async function verifySolve(attempt: AttemptRow, moves: unknown): Promise<number 
     if (countPieces(game.fen()) > TABLEBASE_MAX_PIECES) return playerMoves;
     // If the database can't be reached, give the player the benefit of the doubt rather than a miss.
     const outcome = await playerOutcome(game.fen(), attempt.player_color);
-    return outcome === null || matchesTarget(outcome, endgame.target) ? playerMoves : null;
+    // A held draw that turned into a win (the opponent blundered) still counts.
+    const held = endgame.target === 'draw' && outcome === 'win';
+    return outcome === null || held || matchesTarget(outcome, endgame.target) ? playerMoves : null;
 }
 
 /**

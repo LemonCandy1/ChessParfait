@@ -36,10 +36,10 @@ export interface TrainerEndgame {
 
 /** Swing on a player's first position: about +-100 against an evenly rated endgame. */
 const FIRST_K = 200;
-/** Each position shrinks the swing by about 6%, so ratings settle over roughly 40 positions. */
+/** Each position shrinks the swing by about 6%, so ratings settle over roughly 16 positions. */
 const K_DECAY = 0.9388;
-/** The smallest swing, reached around position 40, so improving players still climb. */
-const MIN_K = 16;
+/** The smallest swing (+-36 against an evenly rated endgame), reached around position 16, so improving players still climb. */
+const MIN_K = 72;
 
 /** The most a rating can move on the player's next position, after `played` positions. */
 export function kFactor(played: number): number {
@@ -237,6 +237,7 @@ export function solveState(game: Chess, endgame: Pick<TrainerEndgame, 'target' |
         const heavyPiece = pieces.some(p => isPlayer(p) && /[qr]/i.test(p.piece));
         return defenderBare && heavyPiece ? 'confirm' : null;
     }
-    if (game.isDraw() || game.isStalemate()) return 'solved';
+    // Holding the draw includes winning it when the opponent blunders.
+    if (game.isDraw() || game.isStalemate() || (game.isCheckmate() && game.turn() !== playerColor)) return 'solved';
     return playerMoves >= DRAW_HOLD_MOVES ? 'confirm' : null;
 }

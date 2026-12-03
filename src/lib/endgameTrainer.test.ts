@@ -23,9 +23,9 @@ describe('ratings', () => {
         expect(ratingChange(1000, 1000, 1, 0)).toBe(100);
         expect(ratingChange(1000, 1000, 0, 0)).toBe(-100);
         for (let played = 1; played < 60; played++) expect(kFactor(played)).toBeLessThanOrEqual(kFactor(played - 1));
-        expect(kFactor(20)).toBeGreaterThan(40);
-        expect(kFactor(41)).toBe(16);
-        expect(kFactor(500)).toBe(16);
+        expect(kFactor(15)).toBeGreaterThan(72);
+        expect(kFactor(17)).toBe(72);
+        expect(kFactor(500)).toBe(72);
     });
 
     it('never takes rating away for a slow win, just gains less', () => {
@@ -37,8 +37,8 @@ describe('ratings', () => {
     });
 
     it('gains more for beating a harder endgame and loses more to an easier one', () => {
-        expect(ratingChange(1000, 1000, 1, 100)).toBe(8);
-        expect(ratingChange(1000, 1000, 0, 100)).toBe(-8);
+        expect(ratingChange(1000, 1000, 1, 100)).toBe(36);
+        expect(ratingChange(1000, 1000, 0, 100)).toBe(-36);
         expect(ratingChange(1000, 1400, 1, 100)).toBeGreaterThan(ratingChange(1000, 600, 1, 100));
         expect(ratingChange(1000, 600, 0, 100)).toBeLessThan(ratingChange(1000, 1400, 0, 100));
     });
@@ -156,5 +156,8 @@ describe('solving', () => {
         expect(solveState(new Chess('8/8/8/8/8/k7/p7/K7 w - - 0 1'), draw, 'w', 3)).toBe('solved');
         expect(solveState(new Chess('8/8/8/4k3/8/8/4P3/4K3 w - - 0 1'), draw, 'b', 14)).toBeNull();
         expect(solveState(new Chess('8/8/8/4k3/8/8/4P3/4K3 w - - 0 1'), draw, 'b', 15)).toBe('confirm');
+        // The opponent blundered and the player mated them.
+        expect(solveState(new Chess('k7/1Q6/1K6/8/8/8/8/8 b - - 0 1'), draw, 'w', 5)).toBe('solved');
+        expect(solveState(new Chess('K7/1q6/1k6/8/8/8/8/8 w - - 0 1'), draw, 'w', 5)).toBeNull();
     });
 });

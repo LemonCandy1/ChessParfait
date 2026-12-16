@@ -117,6 +117,10 @@
         {
             "title": "Little Duckling",
             "rule": "Your pawns are ducklings following mama queen. Every time you move your queen, your very next move must be a pawn move. If you have no legal pawn moves, you can move any piece."
+        },
+        {
+            "title": "Shut The Gates",
+            "rule": "When you want to castle you must have pieces directly infront of the spaces you are castling with."
         }
     ],
     "Brain Freeze": [
